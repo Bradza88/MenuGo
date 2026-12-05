@@ -21,6 +21,8 @@ import com.example.menugo.viewmodel.MenuGoViewModelFactory
 import com.example.menugo.viewmodel.ProductFormError
 import com.example.menugo.viewmodel.ProductFormViewModel
 import androidx.appcompat.app.AlertDialog
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
 
 class ProductFormActivity : AppCompatActivity() {
 
@@ -31,14 +33,16 @@ class ProductFormActivity : AppCompatActivity() {
     private lateinit var priceField: EditText
     private lateinit var categorySpinner: Spinner
 
+    private var operationInProgress = false
+
     private fun showUpdateConfirmation() {
         AlertDialog.Builder(this)
             .setTitle(R.string.update_title)
             .setMessage(R.string.update_message)
-            .setPositiveButton(R.string.update_button) { _, _ ->
+            .setPositiveButton(R.string.product_form_save) { _, _ ->
                 saveProduct()
             }
-            .setNegativeButton(R.string.cancel_button) { dialog, _ ->
+            .setNegativeButton(R.string.cancel) { dialog, _ ->
                 dialog.dismiss()
             }
             .show()
@@ -68,15 +72,7 @@ class ProductFormActivity : AppCompatActivity() {
         priceField = findViewById(R.id.editProductPrice)
         categorySpinner = findViewById(R.id.spinnerProductCategory)
 
-        val productId = intent.getStringExtra(NavigationKeys.PRODUCT_ID)
-        if (productId.isNullOrBlank()) {
-            viewModel.startNewProduct()
-        } else {
-            viewModel.loadProduct(productId)
-        }
-
-        showCurrentProduct()
-        connectFieldChanges()
+        loadForm(savedInstanceState)
 
 
         findViewById<Button>(R.id.buttonSaveProduct).setOnClickListener {
@@ -91,7 +87,43 @@ class ProductFormActivity : AppCompatActivity() {
             finish()
         }
     }
+    private fun loadForm(savedInstanceState: Bundle?) {
+        operationInProgress = true
+        setFormEnabled(false)
 
+        lifecycleScope.launch {
+            try {
+                val productId = intent.getStringExtra(NavigationKeys.PRODUCT_ID)
+
+                if (productId.isNullOrBlank()) {
+                    if (savedInstanceState == null) {
+                        viewModel.startNewProduct()
+                    }
+                } else if (viewModel.uiState.value.id != productId) {
+                    viewModel.loadProduct(productId)
+                }
+
+                showCurrentProduct()
+                connectFieldChanges()
+                showFormError()
+            } finally {
+                operationInProgress = false
+                setFormEnabled(true)
+            }
+        }
+    }
+
+    private fun setFormEnabled(enabled: Boolean) {
+        nameField.isEnabled = enabled
+        descriptionField.isEnabled = enabled
+        priceField.isEnabled = enabled
+        categorySpinner.isEnabled = enabled
+
+        findViewById<Button>(R.id.buttonSaveProduct).isEnabled =
+            enabled && viewModel.uiState.value.canSave
+
+        findViewById<Button>(R.id.buttonCancelProduct).isEnabled = enabled
+    }
     private fun showCurrentProduct() {
         val state = viewModel.uiState.value
 
@@ -163,27 +195,43 @@ class ProductFormActivity : AppCompatActivity() {
     }
 
     private fun saveProduct() {
-        viewModel.saveProduct()
-        val state = viewModel.uiState.value
-
-        if (state.isSaved) {
-            setResult(RESULT_OK)
-            finish()
+        if (operationInProgress) {
             return
         }
 
-        state.error?.let { error ->
-            val messageId = when (error) {
-                ProductFormError.NAME_REQUIRED -> R.string.error_name_required
-                ProductFormError.DESCRIPTION_REQUIRED -> R.string.error_description_required
-                ProductFormError.INVALID_PRICE -> R.string.error_invalid_price
-                ProductFormError.PRODUCT_NOT_FOUND -> R.string.error_product_not_found
-                ProductFormError.DUPLICATE_ID -> R.string.error_duplicate_product
-                ProductFormError.SAVE_FAILED -> R.string.error_save_product
-            }
+        operationInProgress = true
+        setFormEnabled(false)
 
-            Toast.makeText(this, messageId, Toast.LENGTH_SHORT).show()
-            viewModel.clearError()
+        lifecycleScope.launch {
+            try {
+                viewModel.saveProduct()
+
+                if (viewModel.uiState.value.isSaved) {
+                    setResult(RESULT_OK)
+                    finish()
+                } else {
+                    showFormError()
+                }
+            } finally {
+                operationInProgress = false
+                setFormEnabled(true)
+            }
         }
+    }
+
+    private fun showFormError() {
+        val error = viewModel.uiState.value.error ?: return
+
+        val messageId = when (error) {
+            ProductFormError.NAME_REQUIRED -> R.string.error_name_required
+            ProductFormError.DESCRIPTION_REQUIRED -> R.string.error_description_required
+            ProductFormError.INVALID_PRICE -> R.string.error_invalid_price
+            ProductFormError.PRODUCT_NOT_FOUND -> R.string.error_product_not_found
+            ProductFormError.DUPLICATE_ID -> R.string.error_duplicate_product
+            ProductFormError.SAVE_FAILED -> R.string.error_save_product
+        }
+
+        Toast.makeText(this, messageId, Toast.LENGTH_SHORT).show()
+        viewModel.clearError()
     }
 }

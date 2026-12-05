@@ -11,51 +11,51 @@ interface MenuGoRepository {
 
     // Product catalog
 
-    fun getProducts(
+    suspend fun getProducts(
         filter: ProductFilter = ProductFilter()
     ): List<Product>
 
-    fun getProductById(productId: String): Product?
+    suspend fun getProductById(productId: String): Product?
 
-    fun addProduct(product: Product)
+    suspend fun addProduct(product: Product)
 
-    fun updateProduct(product: Product): Boolean
+    suspend fun updateProduct(product: Product): Boolean
 
-    fun deleteProduct(productId: String): Boolean
+    suspend fun deleteProduct(productId: String): Boolean
 
     // Pickup branches
 
-    fun getBranches(): List<Branch>
+    suspend fun getBranches(): List<Branch>
 
-    fun getBranchById(branchId: String): Branch?
+    suspend fun getBranchById(branchId: String): Branch?
 
     // Shopping cart
 
-    fun getCartItems(): List<CartItem>
+    suspend fun getCartItems(): List<CartItem>
 
-    fun addToCart(
+    suspend fun addToCart(
         productId: String,
         quantity: Int = 1
     )
 
-    fun updateCartItemQuantity(
+    suspend fun updateCartItemQuantity(
         productId: String,
         quantity: Int
     ): Boolean
 
-    fun removeFromCart(productId: String): Boolean
+    suspend fun removeFromCart(productId: String): Boolean
 
-    fun clearCart()
+    suspend fun clearCart()
 
     // Orders
 
-    fun createOrder(branchId: String): Order
+    suspend fun createOrder(branchId: String): Order
 
-    fun getOrders(): List<Order>
+    suspend fun getOrders(): List<Order>
 
-    fun getOrderById(orderId: String): Order?
+    suspend fun getOrderById(orderId: String): Order?
 
-    fun updateOrderStatus(
+    suspend fun updateOrderStatus(
         orderId: String,
         status: OrderStatus
     ): Boolean

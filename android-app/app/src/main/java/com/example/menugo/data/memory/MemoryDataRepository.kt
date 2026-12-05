@@ -70,7 +70,7 @@ class MemoryDataRepository : MenuGoRepository {
 
     // Product catalog
 
-    override fun getProducts(filter: ProductFilter): List<Product> {
+    override suspend fun getProducts(filter: ProductFilter): List<Product> {
         validateFilter(filter)
 
         val query = filter.query.trim()
@@ -103,11 +103,11 @@ class MemoryDataRepository : MenuGoRepository {
         }
     }
 
-    override fun getProductById(productId: String): Product? {
+    override suspend fun getProductById(productId: String): Product? {
         return products.find { it.id == productId }
     }
 
-    override fun addProduct(product: Product) {
+    override suspend fun addProduct(product: Product) {
         validateProduct(product)
 
         require(products.none { it.id == product.id }) {
@@ -117,7 +117,7 @@ class MemoryDataRepository : MenuGoRepository {
         products.add(product)
     }
 
-    override fun updateProduct(product: Product): Boolean {
+    override suspend fun updateProduct(product: Product): Boolean {
         validateProduct(product)
 
         val index = products.indexOfFirst { it.id == product.id }
@@ -143,7 +143,7 @@ class MemoryDataRepository : MenuGoRepository {
         return true
     }
 
-    override fun deleteProduct(productId: String): Boolean {
+    override suspend fun deleteProduct(productId: String): Boolean {
         val removed = products.removeAll { it.id == productId }
 
         if (removed) {
@@ -155,21 +155,21 @@ class MemoryDataRepository : MenuGoRepository {
 
     // Pickup branches
 
-    override fun getBranches(): List<Branch> {
+    override suspend fun getBranches(): List<Branch> {
         return branches.filter { it.isActive }
     }
 
-    override fun getBranchById(branchId: String): Branch? {
+    override suspend fun getBranchById(branchId: String): Branch? {
         return branches.find { it.id == branchId }
     }
 
     // Shopping cart
 
-    override fun getCartItems(): List<CartItem> {
+    override suspend fun getCartItems(): List<CartItem> {
         return cartItems.toList()
     }
 
-    override fun addToCart(productId: String, quantity: Int) {
+    override suspend fun addToCart(productId: String, quantity: Int) {
         require(quantity > 0) {
             "Quantity must be greater than zero."
         }
@@ -208,7 +208,7 @@ class MemoryDataRepository : MenuGoRepository {
         }
     }
 
-    override fun updateCartItemQuantity(
+    override suspend fun updateCartItemQuantity(
         productId: String,
         quantity: Int
     ): Boolean {
@@ -231,19 +231,19 @@ class MemoryDataRepository : MenuGoRepository {
         return true
     }
 
-    override fun removeFromCart(productId: String): Boolean {
+    override suspend fun removeFromCart(productId: String): Boolean {
         return cartItems.removeAll {
             it.product.id == productId
         }
     }
 
-    override fun clearCart() {
+    override suspend fun clearCart() {
         cartItems.clear()
     }
 
     // Orders
 
-    override fun createOrder(branchId: String): Order {
+    override suspend fun createOrder(branchId: String): Order {
         require(cartItems.isNotEmpty()) {
             "The cart must not be empty."
         }
@@ -288,17 +288,17 @@ class MemoryDataRepository : MenuGoRepository {
         return order
     }
 
-    override fun getOrders(): List<Order> {
+    override suspend fun getOrders(): List<Order> {
         return orders.toList()
     }
 
-    override fun getOrderById(orderId: String): Order? {
+    override suspend fun getOrderById(orderId: String): Order? {
         return orders.find {
             it.id == orderId
         }
     }
 
-    override fun updateOrderStatus(
+    override suspend fun updateOrderStatus(
         orderId: String,
         status: OrderStatus
     ): Boolean {

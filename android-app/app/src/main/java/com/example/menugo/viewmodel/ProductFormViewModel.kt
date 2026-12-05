@@ -9,7 +9,7 @@ import com.example.menugo.util.ProductValidationUtils
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
+import kotlinx.coroutines.CancellationException
 enum class ProductFormError {
     NAME_REQUIRED,
     DESCRIPTION_REQUIRED,
@@ -41,7 +41,7 @@ class ProductFormViewModel(
     private val _uiState = MutableStateFlow(ProductFormUiState())
     val uiState: StateFlow<ProductFormUiState> = _uiState.asStateFlow()
 
-    fun loadProduct(productId: String) {
+    suspend fun loadProduct(productId: String) {
         try {
             val product = repository.getProductById(productId)
 
@@ -62,6 +62,8 @@ class ProductFormViewModel(
                 isEditing = true,
                 canSave = true
             )
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: Exception) {
             resetForMissingProduct()
         }
@@ -106,7 +108,7 @@ class ProductFormViewModel(
         updateForm { copy(isAvailable = enabled, error = null, isSaved = false) }
     }
 
-    fun saveProduct() {
+    suspend fun saveProduct() {
         val form = _uiState.value
 
         if (!form.canSave) {
@@ -166,6 +168,8 @@ class ProductFormViewModel(
                 error = null,
                 isSaved = true
             )
+        } catch (exception: CancellationException) {
+            throw exception
         } catch (exception: IllegalArgumentException) {
             setError(
                 if (!form.isEditing) {

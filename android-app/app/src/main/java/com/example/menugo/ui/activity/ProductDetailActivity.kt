@@ -101,14 +101,6 @@ class ProductDetailActivity : AppCompatActivity() {
 
         addButton.setOnClickListener {
             viewModel.addToCart()
-
-            if (viewModel.uiState.value.addedToCart) {
-                Toast.makeText(
-                    this,
-                    R.string.product_added_to_cart,
-                    Toast.LENGTH_SHORT
-                ).show()
-            }
         }
     }
 
@@ -151,6 +143,16 @@ class ProductDetailActivity : AppCompatActivity() {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
                     renderProduct(state)
+
+                    if (state.addedToCart) {
+                        Toast.makeText(
+                            this@ProductDetailActivity,
+                            R.string.product_added_to_cart,
+                            Toast.LENGTH_SHORT
+                        ).show()
+
+                        viewModel.clearAddedToCart()
+                    }
                 }
             }
         }
@@ -169,6 +171,9 @@ class ProductDetailActivity : AppCompatActivity() {
 
         if (product == null) {
             detailContainer.visibility = View.GONE
+            decreaseButton.isEnabled = false
+            increaseButton.isEnabled = false
+            addButton.isEnabled = false
             return
         }
 
@@ -200,9 +205,13 @@ class ProductDetailActivity : AppCompatActivity() {
         val canBuy = product.isAvailable &&
                 state.quantity > 0 &&
                 subtotal != null &&
-                error != ProductDetailError.PRODUCT_NOT_FOUND
+                error != ProductDetailError.PRODUCT_NOT_FOUND &&
+                !state.isLoading &&
+                !state.isAdding
 
-        decreaseButton.isEnabled = state.quantity > 1
+        decreaseButton.isEnabled = state.quantity > 1 &&
+                !state.isLoading &&
+                !state.isAdding
 
         val nextSubtotalFits = state.quantity < Int.MAX_VALUE &&
                 product.priceInCents <=
