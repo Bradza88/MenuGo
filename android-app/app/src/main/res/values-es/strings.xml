@@ -208,6 +208,4 @@
 
     <string name="update_title">¿Actualizar producto?</string>
     <string name="update_message">¿Estás seguro de que deseas guardar estos cambios?</string>
-    <string name="update_button">Guardar cambios</string>
-    <string name="cancel_button">Cancelar</string>
 </resources>

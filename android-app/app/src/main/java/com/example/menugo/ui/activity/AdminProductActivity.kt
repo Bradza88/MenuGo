@@ -26,7 +26,10 @@ import com.example.menugo.viewmodel.MenuGoViewModelFactory
 import kotlin.jvm.java
 import androidx.appcompat.app.AlertDialog
 import android.view.LayoutInflater
-
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.launch
 class AdminProductActivity : AppCompatActivity() {
 
     private lateinit var viewModel: AdminProductViewModel
@@ -63,14 +66,25 @@ class AdminProductActivity : AppCompatActivity() {
         }
 
         setupSearch()
-        renderProducts()
+        observeProducts()
+    }
+
+    private fun observeProducts() {
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                viewModel.uiState.collect {
+                    renderProducts()
+                    showViewModelError()
+                }
+            }
+        }
     }
 
     override fun onResume() {
         super.onResume()
+
         if (::viewModel.isInitialized) {
             viewModel.refresh()
-            renderProducts()
         }
     }
 
@@ -79,9 +93,13 @@ class AdminProductActivity : AppCompatActivity() {
         searchField.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
 
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+            override fun onTextChanged(
+                s: CharSequence?,
+                start: Int,
+                before: Int,
+                count: Int
+            ) {
                 viewModel.search(s?.toString().orEmpty())
-                renderProducts()
             }
 
             override fun afterTextChanged(s: Editable?) = Unit
@@ -167,8 +185,6 @@ class AdminProductActivity : AppCompatActivity() {
 
         confirmButton.setOnClickListener {
             viewModel.deleteProduct(product.id)
-            renderProducts()
-            showViewModelError()
             dialog.dismiss()
         }
 
@@ -186,15 +202,13 @@ class AdminProductActivity : AppCompatActivity() {
     }
 
     private fun showViewModelError() {
-        when (viewModel.uiState.value.error) {
-            AdminProductError.LOAD_FAILED ->
-                Toast.makeText(this, R.string.error_load_products, Toast.LENGTH_SHORT).show()
-
-            AdminProductError.DELETE_FAILED ->
-                Toast.makeText(this, R.string.error_delete_product, Toast.LENGTH_SHORT).show()
-
-            null -> Unit
+        val messageId = when (viewModel.uiState.value.error) {
+            AdminProductError.LOAD_FAILED -> R.string.error_load_products
+            AdminProductError.DELETE_FAILED -> R.string.error_delete_product
+            null -> return
         }
+
+        Toast.makeText(this, messageId, Toast.LENGTH_SHORT).show()
         viewModel.clearError()
     }
 }

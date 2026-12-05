@@ -152,7 +152,7 @@ class CartActivity : AppCompatActivity() {
         itemContainer.removeAllViews()
 
         state.items.forEach { item ->
-            addCartItem(item)
+            addCartItem(item, state.isBusy)
         }
 
         val formattedTotal = MoneyFormatter.format(
@@ -176,10 +176,10 @@ class CartActivity : AppCompatActivity() {
             branch?.address.orEmpty()
 
         findViewById<Button>(R.id.buttonChooseBranch).isEnabled =
-            state.branches.isNotEmpty()
+            state.branches.isNotEmpty() && !state.isBusy
     }
 
-    private fun addCartItem(item: CartItem) {
+    private fun addCartItem(item: CartItem, isBusy: Boolean) {
         val card = layoutInflater.inflate(
             R.layout.item_cart,
             itemContainer,
@@ -207,7 +207,7 @@ class CartActivity : AppCompatActivity() {
         card.findViewById<Button>(
             R.id.buttonCartDecrease
         ).apply {
-            isEnabled = item.quantity > 1
+            isEnabled = item.quantity > 1 && !isBusy
 
             setOnClickListener {
                 if (item.quantity > 1) {
@@ -222,7 +222,7 @@ class CartActivity : AppCompatActivity() {
         card.findViewById<Button>(
             R.id.buttonCartIncrease
         ).apply {
-            isEnabled = item.quantity < Int.MAX_VALUE
+            isEnabled = item.quantity < Int.MAX_VALUE && !isBusy
 
             setOnClickListener {
                 if (item.quantity < Int.MAX_VALUE) {
@@ -236,10 +236,13 @@ class CartActivity : AppCompatActivity() {
 
         card.findViewById<Button>(
             R.id.buttonRemoveCartItem
-        ).setOnClickListener {
-            viewModel.removeProduct(item.product.id)
-        }
+        ).apply {
+            isEnabled = !isBusy
 
+            setOnClickListener {
+                viewModel.removeProduct(item.product.id)
+            }
+        }
         itemContainer.addView(card)
     }
 
@@ -247,7 +250,7 @@ class CartActivity : AppCompatActivity() {
         val state = viewModel.uiState.value
         val branches = state.branches
 
-        if (branches.isEmpty()) {
+        if (branches.isEmpty() || state.isBusy) {
             return
         }
 

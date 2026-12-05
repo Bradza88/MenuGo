@@ -5,11 +5,11 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
-
+import kotlinx.coroutines.runBlocking
 class ProductFormViewModelTest {
 
     @Test
-    fun failedLoadClearsPreviousDataAndBlocksSaving() {
+    fun failedLoadClearsPreviousDataAndBlocksSaving() = runBlocking {
         val repository = MemoryDataRepository()
         val viewModel = ProductFormViewModel(repository)
         val originalProduct = requireNotNull(
@@ -55,7 +55,7 @@ class ProductFormViewModelTest {
     }
 
     @Test
-    fun startingNewProductAllowsCreationAfterFailedLoad() {
+    fun startingNewProductAllowsCreationAfterFailedLoad() = runBlocking {
         val repository = MemoryDataRepository()
         val viewModel = ProductFormViewModel(repository)
         val originalCount = repository.getProducts().size
@@ -87,7 +87,7 @@ class ProductFormViewModelTest {
     }
 
     @Test
-    fun loadingValidProductRestoresEditingAfterFailedLoad() {
+    fun loadingValidProductRestoresEditingAfterFailedLoad() = runBlocking {
         val repository = MemoryDataRepository()
         val viewModel = ProductFormViewModel(repository)
 
@@ -109,7 +109,7 @@ class ProductFormViewModelTest {
     }
 
     @Test
-    fun deletingProductDuringEditingBlocksFurtherSaving() {
+    fun deletingProductDuringEditingBlocksFurtherSaving() = runBlocking {
         val repository = MemoryDataRepository()
         val viewModel = ProductFormViewModel(repository)
 

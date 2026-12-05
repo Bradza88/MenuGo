@@ -1,15 +1,16 @@
-
 package com.example.menugo.viewmodel
 
 import androidx.lifecycle.ViewModel
-import com.example.menugo.domain.model.CartItem
+import androidx.lifecycle.viewModelScope
 import com.example.menugo.domain.model.Branch
+import com.example.menugo.domain.model.CartItem
 import com.example.menugo.domain.model.Order
-import com.example.menugo.domain.model.OrderStatus
 import com.example.menugo.domain.repository.MenuGoRepository
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 enum class CartError {
     LOAD_FAILED,
@@ -29,15 +30,14 @@ data class CartUiState(
     val branches: List<Branch> = emptyList(),
     val selectedBranchId: String? = null,
     val createdOrder: Order? = null,
-    val error: CartError? = null
+    val error: CartError? = null,
+    val isBusy: Boolean = false
 ) {
     val isEmpty: Boolean
         get() = items.isEmpty()
 
     val totalInCents: Long
-        get() = items.sumOf { item ->
-            item.subtotalInCents
-        }
+        get() = items.sumOf { it.subtotalInCents }
 }
 
 class CartViewModel(
@@ -48,139 +48,98 @@ class CartViewModel(
     val uiState: StateFlow<CartUiState> = _uiState.asStateFlow()
 
     init {
-        loadCart()
-        loadBranches()
+        refresh()
     }
 
     fun loadCart() {
-        try {
-            _uiState.value = _uiState.value.copy(
-                items = repository.getCartItems(),
-                error = null
-            )
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.LOAD_FAILED
-            )
+        runOperation(CartError.LOAD_FAILED) {
+            reloadCartItems()
         }
     }
 
     fun loadBranches() {
-        try {
-            val branches = repository.getBranches()
-                .filter { it.isActive }
-
-            val currentSelection = _uiState.value.selectedBranchId
-            val selectedBranch = branches.firstOrNull {
-                it.id == currentSelection
-            } ?: branches.firstOrNull()
-
-            _uiState.value = _uiState.value.copy(
-                branches = branches,
-                selectedBranchId = selectedBranch?.id,
-                error = null
-            )
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.BRANCHES_LOAD_FAILED
-            )
+        runOperation(CartError.BRANCHES_LOAD_FAILED) {
+            reloadBranches()
         }
     }
 
     fun selectBranch(branchId: String) {
+        if (_uiState.value.isBusy) {
+            return
+        }
+
         val branch = _uiState.value.branches.firstOrNull {
             it.id == branchId && it.isActive
         }
 
-        if (branch == null) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.INVALID_BRANCH
-            )
-            return
-        }
-
         _uiState.value = _uiState.value.copy(
-            selectedBranchId = branch.id,
-            error = null
+            selectedBranchId = branch?.id
+                ?: _uiState.value.selectedBranchId,
+            error = if (branch == null) {
+                CartError.INVALID_BRANCH
+            } else {
+                null
+            }
         )
     }
 
     fun addProduct(productId: String, quantity: Int = 1) {
-        try {
+        runOperation(CartError.ADD_FAILED) {
             repository.addToCart(productId, quantity)
-            loadCart()
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.ADD_FAILED
-            )
+            reloadCartItems()
         }
     }
 
     fun updateQuantity(productId: String, quantity: Int) {
-        try {
+        runOperation(CartError.UPDATE_FAILED) {
             val updated = repository.updateCartItemQuantity(
                 productId = productId,
                 quantity = quantity
             )
 
-            if (updated) {
-                loadCart()
-            } else {
-                _uiState.value = _uiState.value.copy(
-                    error = CartError.UPDATE_FAILED
-                )
+            check(updated) {
+                "The cart item could not be updated."
             }
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.UPDATE_FAILED
-            )
+
+            reloadCartItems()
         }
     }
 
     fun removeProduct(productId: String) {
-        try {
+        runOperation(CartError.REMOVE_FAILED) {
             val removed = repository.removeFromCart(productId)
 
-            if (removed) {
-                loadCart()
-            } else {
-                _uiState.value = _uiState.value.copy(
-                    error = CartError.REMOVE_FAILED
-                )
+            check(removed) {
+                "The cart item could not be removed."
             }
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.REMOVE_FAILED
-            )
+
+            reloadCartItems()
         }
     }
 
     fun clearCart() {
-        try {
+        runOperation(CartError.CLEAR_FAILED) {
             repository.clearCart()
-            loadCart()
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.CLEAR_FAILED
-            )
+            reloadCartItems()
         }
     }
 
     fun createOrder() {
         val state = _uiState.value
 
+        if (state.isBusy) {
+            return
+        }
+
         if (state.items.isEmpty()) {
-            _uiState.value = state.copy(
-                error = CartError.EMPTY_CART
-            )
+            _uiState.value = state.copy(error = CartError.EMPTY_CART)
             return
         }
 
         val branchId = state.selectedBranchId
+
         if (branchId.isNullOrBlank()) {
-            _uiState.value = state.copy(
-                error = CartError.BRANCH_REQUIRED
-            )
+            _uiState.value = state.copy(error = CartError.BRANCH_REQUIRED)
             return
         }
 
@@ -189,13 +148,11 @@ class CartViewModel(
         }
 
         if (!validBranch) {
-            _uiState.value = state.copy(
-                error = CartError.INVALID_BRANCH
-            )
+            _uiState.value = state.copy(error = CartError.INVALID_BRANCH)
             return
         }
 
-        try {
+        runOperation(CartError.ORDER_FAILED) {
             val order = repository.createOrder(branchId)
 
             _uiState.value = _uiState.value.copy(
@@ -203,27 +160,67 @@ class CartViewModel(
                 items = emptyList(),
                 error = null
             )
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                error = CartError.ORDER_FAILED
-            )
         }
     }
 
     fun clearCreatedOrder() {
-        _uiState.value = _uiState.value.copy(
-            createdOrder = null
-        )
+        _uiState.value = _uiState.value.copy(createdOrder = null)
     }
 
     fun refresh() {
-        loadCart()
-        loadBranches()
+        runOperation(CartError.LOAD_FAILED) {
+            reloadCartItems()
+            reloadBranches()
+        }
     }
 
     fun clearError() {
+        _uiState.value = _uiState.value.copy(error = null)
+    }
+
+    private suspend fun reloadCartItems() {
+        val items = repository.getCartItems()
+
+        _uiState.value = _uiState.value.copy(items = items)
+    }
+
+    private suspend fun reloadBranches() {
+        val branches = repository.getBranches().filter { it.isActive }
+        val currentSelection = _uiState.value.selectedBranchId
+
+        val selectedBranch = branches.firstOrNull {
+            it.id == currentSelection
+        } ?: branches.firstOrNull()
+
         _uiState.value = _uiState.value.copy(
+            branches = branches,
+            selectedBranchId = selectedBranch?.id
+        )
+    }
+
+    private fun runOperation(
+        error: CartError,
+        operation: suspend () -> Unit
+    ) {
+        if (_uiState.value.isBusy) {
+            return
+        }
+
+        _uiState.value = _uiState.value.copy(
+            isBusy = true,
             error = null
         )
+
+        viewModelScope.launch {
+            try {
+                operation()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(error = error)
+            } finally {
+                _uiState.value = _uiState.value.copy(isBusy = false)
+            }
+        }
     }
 }

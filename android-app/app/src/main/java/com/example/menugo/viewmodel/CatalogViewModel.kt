@@ -1,15 +1,17 @@
-
 package com.example.menugo.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.menugo.domain.model.Product
 import com.example.menugo.domain.model.ProductCategory
 import com.example.menugo.domain.model.ProductFilter
 import com.example.menugo.domain.repository.MenuGoRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import java.nio.file.Files.copy
+import kotlinx.coroutines.launch
 
 enum class CatalogError {
     LOAD_FAILED
@@ -30,6 +32,8 @@ class CatalogViewModel(
 
     private val _uiState = MutableStateFlow(CatalogUiState())
     val uiState: StateFlow<CatalogUiState> = _uiState.asStateFlow()
+
+    private var loadJob: Job? = null
 
     init {
         loadProducts()
@@ -75,24 +79,30 @@ class CatalogViewModel(
     }
 
     private fun loadWithFilter(filter: ProductFilter) {
+        loadJob?.cancel()
+
         _uiState.value = _uiState.value.copy(
             filter = filter,
             error = null
         )
 
-        try {
-            val products = repository.getProducts(filter)
-                .filter { it.isAvailable }
+        loadJob = viewModelScope.launch {
+            try {
+                val products = repository.getProducts(filter)
+                    .filter { it.isAvailable }
 
-            _uiState.value = _uiState.value.copy(
-                products = products,
-                error = null
-            )
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                products = emptyList(),
-                error = CatalogError.LOAD_FAILED
-            )
+                _uiState.value = _uiState.value.copy(
+                    products = products,
+                    error = null
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    products = emptyList(),
+                    error = CatalogError.LOAD_FAILED
+                )
+            }
         }
     }
 }

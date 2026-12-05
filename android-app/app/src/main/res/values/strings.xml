@@ -213,6 +213,4 @@
 
     <string name="update_title">Update Product?</string>
     <string name="update_message">Are you sure you want to save these changes?</string>
-    <string name="update_button">Save Changes</string>
-    <string name="cancel_button">Cancel</string>
 </resources>

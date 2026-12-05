@@ -1,12 +1,15 @@
-
 package com.example.menugo.viewmodel
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import com.example.menugo.domain.model.Product
 import com.example.menugo.domain.repository.MenuGoRepository
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 
 enum class ProductDetailError {
     PRODUCT_NOT_FOUND,
@@ -19,7 +22,9 @@ data class ProductDetailUiState(
     val product: Product? = null,
     val quantity: Int = 1,
     val error: ProductDetailError? = null,
-    val addedToCart: Boolean = false
+    val addedToCart: Boolean = false,
+    val isLoading: Boolean = false,
+    val isAdding: Boolean = false
 )
 
 class ProductDetailViewModel(
@@ -29,32 +34,51 @@ class ProductDetailViewModel(
     private val _uiState = MutableStateFlow(ProductDetailUiState())
     val uiState: StateFlow<ProductDetailUiState> = _uiState.asStateFlow()
 
-    fun loadProduct(productId: String) {
-        try {
-            val product = repository.getProductById(productId)
+    private var loadJob: Job? = null
 
-            _uiState.value = _uiState.value.copy(
-                product = product,
-                error = if (product == null) {
-                    ProductDetailError.PRODUCT_NOT_FOUND
-                } else if (!product.isAvailable) {
-                    ProductDetailError.PRODUCT_UNAVAILABLE
-                } else {
-                    null
-                },
-                addedToCart = false
-            )
-        } catch (exception: Exception) {
-            _uiState.value = _uiState.value.copy(
-                product = null,
-                error = ProductDetailError.PRODUCT_NOT_FOUND,
-                addedToCart = false
-            )
+    fun loadProduct(productId: String) {
+        loadJob?.cancel()
+
+        _uiState.value = _uiState.value.copy(
+            isLoading = true,
+            error = null
+        )
+
+        loadJob = viewModelScope.launch {
+            try {
+                val product = repository.getProductById(productId)
+
+                val error = when {
+                    product == null -> ProductDetailError.PRODUCT_NOT_FOUND
+                    !product.isAvailable -> ProductDetailError.PRODUCT_UNAVAILABLE
+                    else -> null
+                }
+
+                _uiState.value = _uiState.value.copy(
+                    product = product,
+                    error = error
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    product = null,
+                    error = ProductDetailError.PRODUCT_NOT_FOUND
+                )
+            } finally {
+                _uiState.value = _uiState.value.copy(isLoading = false)
+            }
         }
     }
 
     fun setQuantity(quantity: Int) {
-        _uiState.value = _uiState.value.copy(
+        val state = _uiState.value
+
+        if (state.isLoading || state.isAdding) {
+            return
+        }
+
+        _uiState.value = state.copy(
             quantity = quantity,
             error = if (quantity <= 0) {
                 ProductDetailError.INVALID_QUANTITY
@@ -67,7 +91,10 @@ class ProductDetailViewModel(
 
     fun addToCart() {
         val state = _uiState.value
-        val product = state.product
+
+        if (state.isLoading || state.isAdding) {
+            return
+        }
 
         if (state.quantity <= 0) {
             _uiState.value = state.copy(
@@ -77,6 +104,8 @@ class ProductDetailViewModel(
             return
         }
 
+        val product = state.product
+
         if (product == null) {
             _uiState.value = state.copy(
                 error = ProductDetailError.PRODUCT_NOT_FOUND,
@@ -85,38 +114,53 @@ class ProductDetailViewModel(
             return
         }
 
-        try {
-            val currentProduct = repository.getProductById(product.id)
+        _uiState.value = state.copy(
+            isAdding = true,
+            addedToCart = false,
+            error = null
+        )
 
-            if (currentProduct == null) {
-                _uiState.value = state.copy(
-                    error = ProductDetailError.PRODUCT_NOT_FOUND,
-                    addedToCart = false
-                )
-                return
-            }
+        viewModelScope.launch {
+            try {
+                val currentProduct = repository.getProductById(product.id)
 
-            if (!currentProduct.isAvailable) {
-                _uiState.value = state.copy(
+                if (currentProduct == null) {
+                    _uiState.value = _uiState.value.copy(
+                        product = null,
+                        error = ProductDetailError.PRODUCT_NOT_FOUND
+                    )
+                    return@launch
+                }
+
+                if (!currentProduct.isAvailable) {
+                    _uiState.value = _uiState.value.copy(
+                        product = currentProduct,
+                        error = ProductDetailError.PRODUCT_UNAVAILABLE
+                    )
+                    return@launch
+                }
+
+                repository.addToCart(currentProduct.id, state.quantity)
+
+                _uiState.value = _uiState.value.copy(
                     product = currentProduct,
-                    error = ProductDetailError.PRODUCT_UNAVAILABLE,
+                    error = null,
+                    addedToCart = true
+                )
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                _uiState.value = _uiState.value.copy(
+                    error = ProductDetailError.ADD_TO_CART_FAILED,
                     addedToCart = false
                 )
-                return
+            } finally {
+                _uiState.value = _uiState.value.copy(isAdding = false)
             }
-
-            repository.addToCart(currentProduct.id, state.quantity)
-
-            _uiState.value = state.copy(
-                product = currentProduct,
-                error = null,
-                addedToCart = true
-            )
-        } catch (exception: Exception) {
-            _uiState.value = state.copy(
-                error = ProductDetailError.ADD_TO_CART_FAILED,
-                addedToCart = false
-            )
         }
+    }
+
+    fun clearAddedToCart() {
+        _uiState.value = _uiState.value.copy(addedToCart = false)
     }
 }
