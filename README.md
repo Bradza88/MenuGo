@@ -1,6 +1,7 @@
 # MenuGo
 
 Aplicación Android para consultar el menú, gestionar pedidos para retiro y localizar sucursales de una cadena de comida rápida.
+
 ## Integrantes
 
 - Bryan Matamoros — GitHub: @Bradza88
@@ -86,61 +87,70 @@ Los productos, las sucursales y el mapa contienen datos ilustrativos.
 ## Descripción de las pantallas
 
 ### 01 Inicio
+
 ![Inicio](<mockups/Captura de pantalla 2026-10-15 172635.png>)
 
 Propósito: Punto de entrada del cliente. Muestra la marca, la sucursal predeterminada y la oferta destacada.
 Acciones disponibles: Buscar productos, entrar a una categoría (Hamburguesas, Bebidas, Postres), ver la promoción del día (Combo Doble Queso, CRC 4.200), cambiar la sucursal predeterminada (MenuGo Centro), abrir el modo Admin con el botón superior.
 
-
 ### 02 Menú
+
 ![Menú](<mockups/Captura de pantalla 2026-10-15 172644.png>)
 
 Propósito: Lista de 12 productos con imagen, descripción corta y precio.
 Acciones disponibles: Buscar por nombre, abrir Filtros (0), pulsar Ver producto en cada tarjeta
 
 ### 03 Filtros
+
 ![Filtros](<mockups/Captura de pantalla 2026-10-15 172839.png>)
 
 Propósito:Acotar el catálogo.
 Acciones disponibles: Elegir categoría (botones de opción), definir precio mínimo y máximo, activar “Solo promociones” (casilla), Aplicar Filtros, Limpiar Filtros, Cancelar o cerrar con [X].
 
 ### 04 Detalle de producto
+
 ![Detalle de producto](<mockups/Captura de pantalla 2026-10-15 173317.png>)
 
 Propósito: Mostrar la Hamburguesa Clásica (CRC 3.000) con descripción, categoría y nota de pago.
 Acciones disponibles: Ajustar cantidad con − / +, ver el subtotal (2 uds. = CRC 6.000), Agregar al Carrito, cerrar con X.
 
 ### 05 Carrito
+
 ![Carrito](<mockups/Captura de pantalla 2026-10-15 173327.png>)
 
 Propósito: Revisar el pedido antes de confirmarlo.
 Acciones disponibles: Cambiar cantidad, [Quitar], Elegir sucursal, ver el desglose (subtotal, pago al retirar, modalidad, total) y pulsar Revisar Pedido.
 
 ### 06 Sucursales
+
 ![Sucursales](<mockups/Captura de pantalla 2026-10-15 173354.png>)
 
 Propósito: Consultar y elegir dónde retirar.
 Acciones disponibles: Ver el mapa ilustrativo con marcadores A y B, ver dirección y horario de cada sede, Seleccionar Sucursal. Centro aparece como “Activa”.
 
 ### 07 Administración
+
 ![Administración](<mockups/Captura de pantalla 2026-10-15 173407.png>)
 
 Propósito: Gestión del catálogo (modo admin).
 Acciones disponibles: Buscar en el inventario, + Agregar, Editar y Eliminar por producto, Volver a App Cliente.
 
 ### 08 Agregar o editar producto
+
 ![Formulario de producto](<mockups/Captura de pantalla 2026-10-15 173422.png>)
 
 Propósito: Formulario de alta y edición.
 Acciones disponibles: Tomar foto, Abrir galería, completar nombre, descripción, precio y categoría, Guardar Cambios, Cancelar.
 
 ### 09 Confirmación del pedido
+
 ![Confirmación del pedido](<mockups/Captura de pantalla 2026-10-15 173448.png>)
 
 Propósito: Último paso antes de enviar el pedido.
 Acciones disponibles: Revisar productos, monto, sucursal y modalidad, leer el aviso de pago al retirar, Confirmar Pedido o Volver al Carrito.
 
 ### 10 Confirmación de eliminación
+
 ![Confirmación de eliminación](<mockups/Captura de pantalla 2026-10-15 173506.png>)
 
 Propósito: Confirmar el borrado de un producto (Hamburguesa BBQ Bacon, CRC 3.800).
@@ -202,3 +212,45 @@ Validación de campos
 Confirmaciones
 -Enviar pedido: el diálogo 09 resume el pedido y avisa que el tiempo de retiro se confirma en caja.
 -Eliminar: el diálogo 10 muestra el nombre y precio del producto, advierte que la acción es irreversible y afecta a todas las sucursales, y ofrece cancelar.
+
+---
+
+## Persistencia de datos con Room
+
+### Funcionalidades completadas
+
+- Consulta de productos y filtros por nombre, categoría, precio y promociones.
+- Administración de productos mediante operaciones de creación, consulta, edición y eliminación.
+- Diálogos de confirmación para actualizaciones y eliminaciones.
+- Carrito de compras con modificación de cantidades, subtotales y total.
+- Selección de sucursal para retirar el pedido.
+- Recursos de interfaz disponibles en inglés y español.
+
+### Implementación de base de datos
+
+MenuGo utiliza Room como mecanismo de persistencia local para almacenar productos, sucursales, artículos del carrito, pedidos y detalles de pedidos.
+
+Los datos se conservan después de cerrar y volver a abrir la aplicación. Los productos y las sucursales de ejemplo se insertan cuando la base de datos se crea por primera vez.
+
+La implementación está organizada de la siguiente manera:
+
+- domain/model: contiene los modelos de datos de la aplicación.
+- domain/repository: contiene la interfaz MenuGoRepository.
+- data/local: contiene las entidades, los DAO, AppDatabase, DatabaseSeed y MenuGoRoomRepository.
+
+Los ViewModels y las actividades utilizan corrutinas para consultar y guardar información de forma asíncrona.
+
+### Funcionalidades pendientes
+
+- **Confirmación de pedidos:** falta conectar el botón Review order con el diálogo de confirmación y realizar la creación del pedido desde la interfaz. Las operaciones de pedidos del repositorio ya están implementadas y probadas.
+- **Cámara:** actualmente existe el botón en el formulario de productos, pero todavía no permite tomar ni guardar fotografías.
+- **Galería:** actualmente existe el botón, pero todavía no permite seleccionar ni guardar imágenes.
+- **Mapa:** la pantalla de sucursales utiliza un mapa ilustrativo, no un mapa interactivo con ubicaciones reales.
+
+La selección realizada en la pantalla de sucursales se mantiene en su ViewModel. La sucursal que se utilizará para el pedido se selecciona desde el carrito.
+
+### Video demostrativo
+
+**Demostración de la app funcional**
+
+Enlace: https://drive.google.com/file/d/1dq7m5P26-dusreZOLD1LaTnYJYQAcCHD/view?usp=sharing
