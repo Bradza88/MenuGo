@@ -18,10 +18,16 @@ import com.example.menugo.ui.activity.CatalogActivity
 import com.example.menugo.ui.activity.ProductDetailActivity
 import com.example.menugo.util.MoneyFormatter
 import com.example.menugo.util.NavigationKeys
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
 
     private val repository = RepositoryProvider.repository
+
+    private var promotionJob: Job? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -50,7 +56,24 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        showPromotion()
+
+        promotionJob?.cancel()
+
+        promotionJob = lifecycleScope.launch {
+            try {
+                showPromotion()
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (exception: Exception) {
+                findViewById<View>(R.id.promotionContainer).visibility =
+                    View.GONE
+
+                findViewById<TextView>(R.id.textNoPromotion).apply {
+                    setText(R.string.error_load_products)
+                    visibility = View.VISIBLE
+                }
+            }
+        }
     }
 
     private fun configureNavigation() {
@@ -105,7 +128,7 @@ class MainActivity : AppCompatActivity() {
         startActivity(Intent(this, BranchActivity::class.java))
     }
 
-    private fun showPromotion() {
+    private suspend fun showPromotion() {
         val promotion = repository.getProducts().firstOrNull {
             it.isAvailable && it.isOnPromotion
         }
@@ -116,6 +139,8 @@ class MainActivity : AppCompatActivity() {
         val emptyMessage = findViewById<TextView>(
             R.id.textNoPromotion
         )
+
+        emptyMessage.setText(R.string.home_no_promotion)
 
         if (promotion == null) {
             promotionContainer.visibility = View.GONE

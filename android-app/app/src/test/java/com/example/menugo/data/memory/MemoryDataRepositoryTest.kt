@@ -8,11 +8,11 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
-
+import kotlinx.coroutines.runBlocking
 class MemoryDataRepositoryTest {
 
     @Test
-    fun filtersCombineSearchCategoryPriceAndPromotion() {
+    fun filtersCombineSearchCategoryPriceAndPromotion() = runBlocking {
         val repository = MemoryDataRepository()
 
         val filter = ProductFilter(
@@ -36,7 +36,7 @@ class MemoryDataRepositoryTest {
     }
 
     @Test
-    fun addingTheSameProductAccumulatesQuantity() {
+    fun addingTheSameProductAccumulatesQuantity() = runBlocking {
         val repository = MemoryDataRepository()
 
         repository.addToCart("product-1", 2)
@@ -49,7 +49,7 @@ class MemoryDataRepositoryTest {
     }
 
     @Test
-    fun productChangesKeepTheCartConsistent() {
+    fun productChangesKeepTheCartConsistent() = runBlocking {
         val repository = MemoryDataRepository()
 
         repository.addToCart("product-1", 2)
@@ -74,7 +74,7 @@ class MemoryDataRepositoryTest {
     }
 
     @Test
-    fun confirmedOrdersPreservePricesAfterCatalogChanges() {
+    fun confirmedOrdersPreservePricesAfterCatalogChanges() = runBlocking {
         val repository = MemoryDataRepository()
 
         repository.addToCart("product-1", 2)
@@ -106,7 +106,7 @@ class MemoryDataRepositoryTest {
     }
 
     @Test
-    fun invalidBranchDoesNotClearTheCartOrCreateAnOrder() {
+    fun invalidBranchDoesNotClearTheCartOrCreateAnOrder() = runBlocking {
         val repository = MemoryDataRepository()
 
         repository.addToCart("product-1", 2)
